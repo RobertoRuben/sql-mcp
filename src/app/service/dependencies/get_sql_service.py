@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
 from src.app.database import get_async_session
-from src.app.services import SQLServiceImpl, ISqlService
+from src.app.service import SQLServiceImpl, ISqlService
 
 @asynccontextmanager
 async def get_sql_service() -> AsyncGenerator[ISqlService, None]:

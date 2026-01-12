@@ -1,12 +1,12 @@
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy import URL
-from ..settings import Settings, get_settings
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from ..settings import Settings, get_settings
 
 settings: Settings = get_settings()
 
 connection_url = URL.create(
-    "mssql+aiodbc",
+    "mssql+aioodbc",
     username=settings.database_user,
     password=settings.database_password,
     host=settings.database_host,
@@ -16,7 +16,7 @@ connection_url = URL.create(
 )
 
 engine = create_async_engine(
-    connection_url, echo=(settings.mcp_env == "development"), pool_pre_ping=True
+    connection_url, echo=False, pool_pre_ping=True
 )
 
 AsyncSessionLocal = async_sessionmaker(

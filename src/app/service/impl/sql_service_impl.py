@@ -2,7 +2,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Any
 
-from src.app.service.interface import ISqlService
+from ..interface import ISqlService
 
 
 class SQLServiceImpl(ISqlService):

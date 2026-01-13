@@ -32,4 +32,6 @@ USER appuser
 
 EXPOSE 3030
 
+ENV PYTHONPATH=/app:/app/src
+
 CMD ["uv", "run", "fastmcp", "run", "src/app/main.py:mcp", "--transport", "http", "--host", "0.0.0.0", "--port", "3030"]

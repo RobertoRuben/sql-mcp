@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  sql-mcp-server:
+    build: .
+    image: sql-mcp-server:latest
+    container_name: sql-mcp-server
+    restart: unless-stopped
+    ports:
+      - "3030:3030"
+    environment:
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3030/sse"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

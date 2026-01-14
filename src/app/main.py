@@ -30,6 +30,25 @@ async def list_tables() -> str:
 
 
 @mcp.tool(
+    name="list_views",
+    description="Lists all available views in the database.",
+    tags={"database", "views", "sql-server"},
+)
+async def list_views() -> str:
+    """Retrieves a list of all available views in the database.
+
+    Returns:
+        str: A newline-separated string containing the names of all views
+            found in the database.
+    """
+    async with get_sql_service() as service:
+        views = await service.get_views()
+        if not views:
+            return "No se encontraron vistas en la base de datos."
+        return "\n".join(views)
+
+
+@mcp.tool(
     name="get_table_schema",
     description="Returns the DDL (structure and columns) for one or MULTIPLE tables. Use this after 'list_tables'. Efficiency: Request all relevant tables in a single call (e.g., 'Users, Orders').",
 )
@@ -85,6 +104,37 @@ async def get_table_schema(table_names: str) -> str:
     results = await asyncio.gather(*[fetch_single_schema(t) for t in tables_to_query])
 
     return "\n\n".join(results)
+
+
+@mcp.tool(
+    name="execute_stored_procedure",
+    description="Executes a stored procedure with given parameters and returns the results.",
+    tags={"database", "stored_procedure", "sql-server"},
+)
+async def execute_stored_procedure_tool(
+    procedure_name: str, params: dict = None
+) -> str:
+    """
+    Ejecuta un procedimiento almacenado con los parámetros dados.
+
+    Args:
+        procedure_name (str): Nombre del procedimiento almacenado.
+        params (dict, opcional): Parámetros a pasar al procedimiento.
+
+    Returns:
+        str: Resultado del procedimiento o mensaje de error.
+    """
+    if params is None:
+        params = {}
+
+    async with get_sql_service() as service:
+        try:
+            results = await service.execute_stored_procedure(procedure_name, params)
+            if not results:
+                return "El procedimiento se ejecutó correctamente pero no devolvió resultados."
+            return str(results)
+        except ValueError as e:
+            return f"Error al ejecutar el procedimiento: {str(e)}"
 
 
 @mcp.tool(

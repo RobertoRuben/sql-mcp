@@ -84,6 +84,52 @@ class SQLServiceImpl(ISqlService):
         lines.append(")")
 
         return "\n".join(lines)
+    
+    async def get_views(self) -> list[str]:
+        """Retrieves a list of all view names in the database.
+
+        It queries the `INFORMATION_SCHEMA.VIEWS` system view to fetch
+        all views.
+
+        Returns:
+            list[str]: A list containing the names of all views found
+                in the database.
+        """
+        query = text(
+            "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.VIEWS"
+        )
+
+        result = await self.session.execute(query)
+        return [row[0] for row in result.all()]
+    
+    async def execute_stored_procedure(self, procedure_name, params) -> list[dict[str, Any]]:
+        """Executes a stored procedure with the given parameters.
+
+        Args:
+            procedure_name (str): The name of the stored procedure to execute.
+            params (dict[str, Any]): A dictionary of parameters to pass to the
+                stored procedure.
+
+        Returns:
+            list[dict[str, Any]]: A list of dictionaries representing the
+                result set returned by the stored procedure.
+
+        Raises:
+            ValueError: If the procedure name is invalid or if a database
+                execution error occurs.
+        """
+        if not procedure_name.isidentifier():
+            raise ValueError(f"Invalid procedure name: {procedure_name}")
+
+        param_placeholders = ", ".join(f":{key}" for key in params.keys())
+        query = text(f"EXEC {procedure_name} {param_placeholders}")
+
+        try:
+            result = await self.session.execute(query, params)
+            return [dict(row) for row in result.mappings().all()]
+
+        except Exception as e:
+            raise ValueError(f"Database Error: {str(e)}")
 
     async def execute_query(self, query: str) -> list[dict[str, Any]]:
         """Executes a raw SQL query safely.

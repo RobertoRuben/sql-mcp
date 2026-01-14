@@ -10,6 +10,15 @@ services:
       - "3030:3030"
     environment:
       - PYTHONUNBUFFERED=1
+      - DATABASE_USER=${DATABASE_USER}
+      - DATABASE_PASSWORD=${DATABASE_PASSWORD}
+      - DATABASE_NAME=${DATABASE_NAME}
+      - DATABASE_HOST=${DATABASE_HOST}
+      - DATABASE_PORT=${DATABASE_PORT}
+      - MCP_APP_NAME=${MCP_APP_NAME}
+      - MCP_APP_VERSION=${MCP_APP_VERSION}
+      - MCP_APP_PORT=${MCP_APP_PORT}
+      - MCP_ENV=${MCP_ENV}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3030/sse"]
       interval: 30s

@@ -44,6 +44,16 @@ class ISqlService(ABC):
         return []
 
     @abstractmethod
+    async def get_user_stored_procedures(self) -> list[str]:
+        """Retrieves a list of all stored procedure names in the database.
+
+        Returns:
+            list[str]: A list containing the names of all stored procedures
+                found in the database.
+        """
+        return []
+
+    @abstractmethod
     async def execute_stored_procedure(
         self, procedure_name: str, params: dict[str, Any]
     ) -> list[dict[str, Any]]:

@@ -44,24 +44,38 @@ async def list_views() -> str:
     async with get_sql_service() as service:
         views = await service.get_views()
         if not views:
-            return "No se encontraron vistas en la base de datos."
+            return "No views found in the database."
         return "\n".join(views)
 
 
 @mcp.tool(
+    name="list_stored_procedures",
+    description="Lists all user-defined stored procedures (dbo schema). Use this to discover available procedures before executing them.",
+    tags={"database", "stored_procedures", "sql-server"},
+)
+async def list_stored_procedures() -> str:
+    """Retrieves a list of all user-defined stored procedures.
+
+    Returns:
+        str: A newline-separated string containing the names of procedures found.
+    """
+    async with get_sql_service() as service:
+        procs = await service.get_user_stored_procedures()
+        if not procs:
+            return "No user-defined stored procedures found in 'dbo' schema."
+        return "\n".join(procs)
+
+
+@mcp.tool(
     name="get_table_schema",
-    description="Returns the DDL (structure and columns) for one or MULTIPLE tables. Use this after 'list_tables'. Efficiency: Request all relevant tables in a single call (e.g., 'Users, Orders').",
+    description="Returns the DDL (structure and columns) for one or MULTIPLE tables. Use this after 'list_tables'. Efficiency: Request all relevant tables in a single call.",
 )
 async def get_table_schema(table_names: str) -> str:
     """Retrieves the schema definition (DDL) for one or more tables in PARALLEL.
 
     This tool supports batch processing. The LLM should request all schemas
     relevant to the user's query in a single execution to optimize latency
-    and context usage. It creates concurrent database sessions to fetch
-    definitions simultaneously.
-
-    It also includes logic to automatically inject the 'Variables' data dictionary
-    when 'TBL_ProyeccionesPimiento' is requested.
+    and context usage.
 
     Args:
         table_names (str): A comma-separated list of table names to inspect
@@ -69,7 +83,7 @@ async def get_table_schema(table_names: str) -> str:
 
     Returns:
         str: A formatted string containing the combined schemas for all
-            requested tables, separated by clear delimiters.
+            requested tables.
     """
     tables_to_query = [name.strip() for name in table_names.split(",") if name.strip()]
 
@@ -114,15 +128,14 @@ async def get_table_schema(table_names: str) -> str:
 async def execute_stored_procedure_tool(
     procedure_name: str, params: dict = None
 ) -> str:
-    """
-    Ejecuta un procedimiento almacenado con los parámetros dados.
+    """Executes a stored procedure with the given parameters.
 
     Args:
-        procedure_name (str): Nombre del procedimiento almacenado.
-        params (dict, opcional): Parámetros a pasar al procedimiento.
+        procedure_name (str): Name of the stored procedure.
+        params (dict, optional): Parameters to pass to the procedure.
 
     Returns:
-        str: Resultado del procedimiento o mensaje de error.
+        str: Result of the procedure or error message.
     """
     if params is None:
         params = {}
@@ -131,46 +144,48 @@ async def execute_stored_procedure_tool(
         try:
             results = await service.execute_stored_procedure(procedure_name, params)
             if not results:
-                return "El procedimiento se ejecutó correctamente pero no devolvió resultados."
+                return "The procedure executed successfully but returned no results (0 rows)."
             return str(results)
         except ValueError as e:
-            return f"Error al ejecutar el procedimiento: {str(e)}"
+            return f"Error executing procedure: {str(e)}"
+        except Exception as e:
+            return f"Unexpected error executing procedure: {str(e)}"
 
 
 @mcp.tool(
     name="execute_sql_select",
-    description="Executes a read-only T-SQL SELECT query on Microsoft SQL Server. Do NOT use for metadata exploration.",
+    description="Executes a read-only T-SQL SELECT query. Do NOT use for metadata exploration (use list_tools instead).",
     tags={"database", "query", "sql", "sql-server", "t-sql"},
 )
 async def execute_sql_query(query: str, ctx: Context) -> str:
     """Executes a read-only T-SQL query against the Microsoft SQL Server database.
 
-    This tool is designed to be the final step in the data retrieval workflow.
-    It enforces strict read-only permissions (SELECT only) and directs metadata
-    queries to their specific tools.
-
-    IMPORTANT:
-    - This is a Microsoft SQL Server database (T-SQL).
-    - Do NOT use SQLite commands like 'sqlite_master'.
-    - Do NOT query INFORMATION_SCHEMA directly; use 'list_tables' or 'get_table_schema'.
-    - Use 'TOP n' instead of 'LIMIT n' for pagination.
+    This tool enforces strict read-only permissions and handles logging.
+    It blocks direct metadata access to guide the LLM towards dedicated tools.
 
     Args:
         query (str): The raw T-SQL SELECT query to execute.
-        ctx (Context): The MCP execution context, used for logging info to the client.
+        ctx (Context): The MCP execution context.
 
     Returns:
-        str: A string representation of the query results (list of dictionaries)
-            or a descriptive message if no rows are found or an error occurs.
+        str: Query results or error message.
     """
     ctx.info(f"Executing SQL: {query}")
 
     upper_query = query.upper()
-    if "INFORMATION_SCHEMA" in upper_query or "SYS.TABLES" in upper_query:
+
+    if (
+        "INFORMATION_SCHEMA" in upper_query
+        or "SYS.TABLES" in upper_query
+        or "SYS.PROCEDURES" in upper_query
+    ):
         return (
-            "ERROR: Direct queries to schema metadata are restricted. "
-            "Please use the 'list_tables' tool to see available tables, "
-            "or the 'get_table_schema' tool to inspect table columns."
+            "ERROR: Direct queries to schema metadata are restricted.\n"
+            "To explore the database structure, please use the dedicated tools:\n"
+            " - For Tables: use 'list_tables'\n"
+            " - For Views: use 'list_views'\n"
+            " - For Stored Procedures: use 'list_stored_procedures'\n"
+            " - For Columns/Structure: use 'get_table_schema'"
         )
 
     async with get_sql_service() as service:
@@ -185,9 +200,7 @@ async def execute_sql_query(query: str, ctx: Context) -> str:
         except ValueError as e:
             return (
                 f"Error executing query: {str(e)}\n\n"
-                "HINT: If the error is about invalid object names, please verify "
-                "the table name using 'list_tables' and column names using "
-                "'get_table_schema'."
+                "HINT: Verify object names using 'list_tables', 'list_views', or 'list_stored_procedures'."
             )
 
 
